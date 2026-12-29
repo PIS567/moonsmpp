@@ -108,6 +108,8 @@ pub const TAG_USER_RESPONSE_CODE : UInt16 = 0x0205
 
 pub const TAG_USSD_SERVICE_OP : UInt16 = 0x0501
 
+pub fn audit_pdus(Array[Pdu]) -> AuditReport
+
 pub fn build_submit_sm_parts(Address, Address, String, UInt32, UInt16, data_coding? : DataCoding?, mode? : SplitMode, registered_delivery? : Byte, service_type? : String) -> Array[Pdu] raise SmppError
 
 pub fn bytes_to_hex(Bytes) -> String
@@ -148,11 +150,15 @@ pub fn esm_is_delivery_receipt(Byte) -> Bool
 
 pub fn esm_with_udhi(Byte) -> Byte
 
+pub fn extract_dlr_from_deliver_sm(Pdu) -> DeliveryReceipt? raise SmppError
+
 pub fn find_tlv(Array[Tlv], UInt16) -> Tlv?
 
 pub fn gsm7_septet_count(String) -> Int32?
 
 pub fn hex_to_bytes(String) -> Bytes raise SmppError
+
+pub fn parse_dlr(String) -> DeliveryReceipt raise SmppError
 
 pub fn parse_udh(Bytes) -> ParsedUdh raise SmppError
 
@@ -177,6 +183,9 @@ pub suberror SmppError {
   UnsupportedCharacter(ch~ : Char, encoding~ : String)
   InvalidEncoding(encoding~ : String, reason~ : String)
   InvalidHex(offset~ : Int32, reason~ : String)
+  InvalidDlrFormat(reason~ : String)
+  InvalidSessionState(state~ : String, command~ : String)
+  WindowFull(in_flight~ : Int32, max_window~ : Int32)
 }
 
 // Types and methods
@@ -195,6 +204,34 @@ pub(all) struct AlertNotificationBody {
   source_addr : Address
   esme_addr : Address
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AuditFinding {
+  pdu_index : Int32
+  sequence_number : UInt32
+  severity : AuditSeverity
+  code : String
+  message : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AuditReport {
+  total_pdus : Int32
+  request_count : Int32
+  response_count : Int32
+  error_count : Int32
+  warning_count : Int32
+  findings : Array[AuditFinding]
+}
+pub fn AuditReport::format_text(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AuditSeverity {
+  Info
+  Warning
+  Error
+}
+pub fn AuditSeverity::label(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) struct BindRequest {
@@ -367,9 +404,47 @@ pub(all) struct DecodeLimits {
 pub fn DecodeLimits::default() -> Self
 
 #derive(Eq, @debug.Debug)
+pub(all) struct DeliveryReceipt {
+  id : String
+  sub : String
+  dlvrd : String
+  submit_date : String
+  done_date : String
+  stat : DlrState
+  err : String
+  text : String
+  tlv_message_id : String?
+  tlv_message_state : DlrState?
+}
+pub fn DeliveryReceipt::format(Self) -> String
+
+#derive(Eq, @debug.Debug)
 pub(all) enum DestinationAddress {
   Sme(Address)
   DistributionList(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DlrState {
+  Enroute
+  Delivered
+  Expired
+  Deleted
+  Undeliverable
+  Accepted
+  Unknown
+  Rejected
+  Other(String)
+}
+pub fn DlrState::from_str(String) -> Self
+pub fn DlrState::from_tlv_byte(Byte) -> Self
+pub fn DlrState::to_code(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub struct InFlightRequest {
+  sequence_number : UInt32
+  command_id : CommandId
+  sent_at_ms : Int64
 }
 
 #derive(Eq, @debug.Debug)
@@ -508,6 +583,72 @@ pub(all) struct ReplaceSmBody {
   registered_delivery : Byte
   sm_default_msg_id : Byte
   short_message : Bytes
+}
+
+pub struct Session {
+  role : SessionRole
+  config : SessionConfig
+  mut state : SessionState
+  mut next_seq : UInt32
+  mut last_activity_ms : Int64
+  in_flight : Map[UInt32, InFlightRequest]
+}
+pub fn Session::alloc_sequence(Self) -> UInt32
+pub fn Session::in_flight_count(Self) -> Int32
+pub fn Session::new(SessionRole, config? : SessionConfig, now_ms? : Int64) -> Self
+pub fn Session::receive_pdu(Self, Pdu, Int64) -> SessionStep
+pub fn Session::send_bind(Self, CommandId, BindRequest, Int64) -> Pdu raise SmppError
+pub fn Session::send_request(Self, Pdu, Int64) -> Pdu raise SmppError
+pub fn Session::state(Self) -> SessionState
+pub fn Session::tick(Self, Int64) -> SessionStep
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SessionConfig {
+  max_window : Int32
+  enquire_link_interval_ms : Int64
+  request_timeout_ms : Int64
+  system_id : String
+}
+pub fn SessionConfig::default() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SessionEvent {
+  StateChanged(from~ : SessionState, to~ : SessionState)
+  Bound(system_id~ : String, state~ : SessionState)
+  BindRejected(status~ : CommandStatus)
+  SubmitReceived(sequence~ : UInt32, pdu~ : Pdu)
+  SubmitAck(sequence~ : UInt32, status~ : CommandStatus, message_id~ : String)
+  DeliverReceived(sequence~ : UInt32, pdu~ : Pdu)
+  DlrReceived(sequence~ : UInt32, dlr~ : DeliveryReceipt)
+  DeliverAck(sequence~ : UInt32, status~ : CommandStatus)
+  EnquireLinkAck(sequence~ : UInt32)
+  Unbound
+  RequestTimedOut(sequence~ : UInt32, command_id~ : CommandId)
+  ProtocolViolation(sequence~ : UInt32, status~ : CommandStatus, reason~ : String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SessionRole {
+  Esme
+  Smsc
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SessionState {
+  Closed
+  Open
+  BoundTx
+  BoundRx
+  BoundTrx
+  Unbound
+}
+pub fn SessionState::is_bound(Self) -> Bool
+pub fn SessionState::name(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SessionStep {
+  outgoing : Array[Pdu]
+  events : Array[SessionEvent]
 }
 
 #derive(Eq, @debug.Debug)

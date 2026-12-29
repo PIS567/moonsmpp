@@ -12,6 +12,9 @@ pub suberror SmppError {
   UnsupportedCharacter(ch~ : Char, encoding~ : String)
   InvalidEncoding(encoding~ : String, reason~ : String)
   InvalidHex(offset~ : Int32, reason~ : String)
+  InvalidDlrFormat(reason~ : String)
+  InvalidSessionState(state~ : String, command~ : String)
+  WindowFull(in_flight~ : Int32, max_window~ : Int32)
 }
 
 ///|
