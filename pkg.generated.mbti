@@ -1,0 +1,526 @@
+// Generated file, DON'T EDIT IT
+package "PIS567/moonsmpp"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const ESM_FEATURE_REPLY_PATH : Byte = b'\x80'
+
+pub const ESM_FEATURE_UDHI : Byte = b'\x40'
+
+pub const ESM_MODE_MASK : Byte = b'\x03'
+
+pub const ESM_TYPE_MASK : Byte = b'\x3C'
+
+pub const ESM_TYPE_SMSC_DLR : Byte = b'\x04'
+
+pub const INTERFACE_VERSION_34 : Byte = b'\x34'
+
+pub const INTERFACE_VERSION_50 : Byte = b'\x50'
+
+pub const TAG_ADDITIONAL_STATUS_INFO_TEXT : UInt16 = 0x001D
+
+pub const TAG_BILLING_IDENTIFICATION : UInt16 = 0x060B
+
+pub const TAG_CALLBACK_NUM : UInt16 = 0x0381
+
+pub const TAG_CALLBACK_NUM_ATAG : UInt16 = 0x0303
+
+pub const TAG_CALLBACK_NUM_PRES_IND : UInt16 = 0x0302
+
+pub const TAG_CONGESTION_STATE : UInt16 = 0x0428
+
+pub const TAG_DELIVERY_FAILURE_REASON : UInt16 = 0x0425
+
+pub const TAG_DESTINATION_PORT : UInt16 = 0x020B
+
+pub const TAG_DEST_ADDR_SUBUNIT : UInt16 = 0x0005
+
+pub const TAG_DEST_BEARER_TYPE : UInt16 = 0x0007
+
+pub const TAG_DEST_NETWORK_ID : UInt16 = 0x060E
+
+pub const TAG_DEST_NETWORK_TYPE : UInt16 = 0x0006
+
+pub const TAG_DEST_SUBADDRESS : UInt16 = 0x0203
+
+pub const TAG_DEST_TELEMATICS_ID : UInt16 = 0x0008
+
+pub const TAG_DPF_RESULT : UInt16 = 0x0420
+
+pub const TAG_ITS_REPLY_TYPE : UInt16 = 0x1380
+
+pub const TAG_ITS_SESSION_INFO : UInt16 = 0x1383
+
+pub const TAG_LANGUAGE_INDICATOR : UInt16 = 0x020D
+
+pub const TAG_MESSAGE_PAYLOAD : UInt16 = 0x0424
+
+pub const TAG_MESSAGE_STATE : UInt16 = 0x0427
+
+pub const TAG_MORE_MESSAGES_TO_SEND : UInt16 = 0x0426
+
+pub const TAG_MS_AVAILABILITY_STATUS : UInt16 = 0x0422
+
+pub const TAG_MS_MSG_WAIT_FACILITIES : UInt16 = 0x0030
+
+pub const TAG_NETWORK_ERROR_CODE : UInt16 = 0x0423
+
+pub const TAG_NUMBER_OF_MESSAGES : UInt16 = 0x0304
+
+pub const TAG_PAYLOAD_TYPE : UInt16 = 0x0019
+
+pub const TAG_PRIVACY_INDICATOR : UInt16 = 0x0201
+
+pub const TAG_QOS_TIME_TO_LIVE : UInt16 = 0x0017
+
+pub const TAG_RECEIPTED_MESSAGE_ID : UInt16 = 0x001E
+
+pub const TAG_SAR_MSG_REF_NUM : UInt16 = 0x020C
+
+pub const TAG_SAR_SEGMENT_SEQNUM : UInt16 = 0x020F
+
+pub const TAG_SAR_TOTAL_SEGMENTS : UInt16 = 0x020E
+
+pub const TAG_SC_INTERFACE_VERSION : UInt16 = 0x0210
+
+pub const TAG_SET_DPF : UInt16 = 0x0421
+
+pub const TAG_SOURCE_ADDR_SUBUNIT : UInt16 = 0x000D
+
+pub const TAG_SOURCE_BEARER_TYPE : UInt16 = 0x000F
+
+pub const TAG_SOURCE_NETWORK_ID : UInt16 = 0x060D
+
+pub const TAG_SOURCE_NETWORK_TYPE : UInt16 = 0x000E
+
+pub const TAG_SOURCE_PORT : UInt16 = 0x020A
+
+pub const TAG_SOURCE_SUBADDRESS : UInt16 = 0x0202
+
+pub const TAG_SOURCE_TELEMATICS_ID : UInt16 = 0x0010
+
+pub const TAG_USER_MESSAGE_REFERENCE : UInt16 = 0x0204
+
+pub const TAG_USER_RESPONSE_CODE : UInt16 = 0x0205
+
+pub const TAG_USSD_SERVICE_OP : UInt16 = 0x0501
+
+pub fn bytes_to_hex(Bytes) -> String
+
+pub fn decode_header(Bytes) -> PduHeader raise SmppError
+
+pub fn decode_pdu(Bytes) -> Pdu raise SmppError
+
+pub fn decode_pdu_with_limits(Bytes, DecodeLimits) -> Pdu raise SmppError
+
+pub fn encode_pdu(Pdu) -> Bytes raise SmppError
+
+pub fn esm_has_udhi(Byte) -> Bool
+
+pub fn esm_is_delivery_receipt(Byte) -> Bool
+
+pub fn esm_with_udhi(Byte) -> Byte
+
+pub fn find_tlv(Array[Tlv], UInt16) -> Tlv?
+
+pub fn hex_to_bytes(String) -> Bytes raise SmppError
+
+pub fn tlv_tag_name(UInt16) -> String
+
+pub fn u16_to_hex(UInt16) -> String
+
+pub fn u32_to_hex(UInt32) -> String
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror SmppError {
+  InvalidCommandLength(length~ : UInt32, min~ : UInt32, max~ : UInt32)
+  TruncatedFrame(offset~ : Int32, needed~ : Int32, available~ : Int32)
+  MissingNullTerminator(field~ : String, offset~ : Int32)
+  FieldTooLong(field~ : String, length~ : Int32, max~ : Int32)
+  TrailingBytes(offset~ : Int32, remaining~ : Int32)
+  InvalidFieldValue(field~ : String, reason~ : String)
+  TooManyTlvs(count~ : Int32, max~ : Int32)
+  InvalidHex(offset~ : Int32, reason~ : String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Address {
+  ton : Ton
+  npi : Npi
+  addr : String
+}
+pub fn Address::alphanumeric(String) -> Self
+pub fn Address::international(String) -> Self
+pub fn Address::new(Ton, Npi, String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AlertNotificationBody {
+  source_addr : Address
+  esme_addr : Address
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BindRequest {
+  system_id : String
+  password : String
+  system_type : String
+  interface_version : Byte
+  addr_ton : Ton
+  addr_npi : Npi
+  address_range : String
+}
+pub fn BindRequest::new(String, String, system_type? : String, interface_version? : Byte, addr_ton? : Ton, addr_npi? : Npi, address_range? : String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BindResponse {
+  system_id : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CancelSmBody {
+  service_type : String
+  message_id : String
+  source_addr : Address
+  dest_addr : Address
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CommandId {
+  GenericNack
+  BindReceiver
+  BindReceiverResp
+  BindTransmitter
+  BindTransmitterResp
+  QuerySm
+  QuerySmResp
+  SubmitSm
+  SubmitSmResp
+  DeliverSm
+  DeliverSmResp
+  Unbind
+  UnbindResp
+  ReplaceSm
+  ReplaceSmResp
+  CancelSm
+  CancelSmResp
+  BindTransceiver
+  BindTransceiverResp
+  Outbind
+  EnquireLink
+  EnquireLinkResp
+  SubmitMulti
+  SubmitMultiResp
+  AlertNotification
+  DataSm
+  DataSmResp
+  Unknown(UInt32)
+}
+pub fn CommandId::from_u32(UInt32) -> Self
+pub fn CommandId::is_response(Self) -> Bool
+pub fn CommandId::name(Self) -> String
+pub fn CommandId::response_id(Self) -> Self?
+pub fn CommandId::to_u32(Self) -> UInt32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CommandStatus {
+  EsmeRok
+  EsmeRinvmsglen
+  EsmeRinvcmdlen
+  EsmeRinvcmdid
+  EsmeRinvbndsts
+  EsmeRalybnd
+  EsmeRinvprtflg
+  EsmeRinvregdlvflg
+  EsmeRsyserr
+  EsmeRinvsrcadr
+  EsmeRinvdstadr
+  EsmeRinvmsgid
+  EsmeRbindfail
+  EsmeRinvpaswd
+  EsmeRinvsysid
+  EsmeRcancelfail
+  EsmeRreplacefail
+  EsmeRmsgqful
+  EsmeRinvsertyp
+  EsmeRinvnumdests
+  EsmeRinvdlname
+  EsmeRinvdestflag
+  EsmeRinvsubrep
+  EsmeRinvesmclass
+  EsmeRcntsubdl
+  EsmeRsubmitfail
+  EsmeRinvsrcton
+  EsmeRinvsrcnpi
+  EsmeRinvdstton
+  EsmeRinvdstnpi
+  EsmeRinvsystyp
+  EsmeRinvrepflag
+  EsmeRinvnummsgs
+  EsmeRthrottled
+  EsmeRinvsched
+  EsmeRinvexpiry
+  EsmeRinvdftmsgid
+  EsmeRxTAppn
+  EsmeRxPAppn
+  EsmeRxRAppn
+  EsmeRqueryfail
+  EsmeRinvoptparstream
+  EsmeRoptparnotallwd
+  EsmeRinvparlen
+  EsmeRmissingoptparam
+  EsmeRinvoptparamval
+  EsmeRdeliveryfailure
+  EsmeRunknownerr
+  EsmeRsertypunauth
+  EsmeRprohibited
+  EsmeRsertypunavail
+  EsmeRsertypdenied
+  EsmeRinvdcs
+  Unknown(UInt32)
+}
+pub fn CommandStatus::from_u32(UInt32) -> Self
+pub fn CommandStatus::is_ok(Self) -> Bool
+pub fn CommandStatus::name(Self) -> String
+pub fn CommandStatus::to_u32(Self) -> UInt32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DataCoding {
+  SmscDefault
+  Ia5Ascii
+  OctetUnspecifiedB
+  Latin1
+  OctetUnspecified
+  Jis
+  Cyrillic
+  LatinHebrew
+  Ucs2
+  Pictogram
+  Iso2022Jp
+  ExtendedKanji
+  KsC5601
+  Raw(Byte)
+}
+pub fn DataCoding::from_byte(Byte) -> Self
+pub fn DataCoding::to_byte(Self) -> Byte
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DataSmBody {
+  service_type : String
+  source_addr : Address
+  dest_addr : Address
+  esm_class : Byte
+  registered_delivery : Byte
+  data_coding : DataCoding
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DecodeLimits {
+  max_pdu_length : Int32
+  max_tlv_count : Int32
+  max_dest_addresses : Int32
+}
+pub fn DecodeLimits::default() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DestinationAddress {
+  Sme(Address)
+  DistributionList(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MessageIdResponse {
+  message_id : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Npi {
+  Unknown
+  Isdn
+  Data
+  Telex
+  LandMobile
+  National
+  Private
+  Ermes
+  Internet
+  WapClientId
+  Other(Byte)
+}
+pub fn Npi::from_byte(Byte) -> Self
+pub fn Npi::to_byte(Self) -> Byte
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OutbindBody {
+  system_id : String
+  password : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Pdu {
+  command_id : CommandId
+  command_status : CommandStatus
+  sequence_number : UInt32
+  body : PduBody
+  tlvs : Array[Tlv]
+}
+pub fn Pdu::effective_payload(Self) -> Bytes
+pub fn Pdu::enquire_link(UInt32) -> Self
+pub fn Pdu::enquire_link_resp(UInt32, status? : CommandStatus) -> Self
+pub fn Pdu::generic_nack(UInt32, CommandStatus) -> Self
+pub fn Pdu::new(CommandId, UInt32, PduBody, command_status? : CommandStatus, tlvs? : Array[Tlv]) -> Self
+pub fn Pdu::unbind(UInt32) -> Self
+pub fn Pdu::unbind_resp(UInt32, status? : CommandStatus) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PduBody {
+  Empty
+  BindTransmitter(BindRequest)
+  BindReceiver(BindRequest)
+  BindTransceiver(BindRequest)
+  BindTransmitterResp(BindResponse)
+  BindReceiverResp(BindResponse)
+  BindTransceiverResp(BindResponse)
+  Outbind(OutbindBody)
+  SubmitSm(ShortMessagePdu)
+  SubmitSmResp(MessageIdResponse)
+  DeliverSm(ShortMessagePdu)
+  DeliverSmResp(MessageIdResponse)
+  SubmitMulti(SubmitMultiBody)
+  SubmitMultiResp(SubmitMultiRespBody)
+  QuerySm(QuerySmBody)
+  QuerySmResp(QuerySmRespBody)
+  CancelSm(CancelSmBody)
+  ReplaceSm(ReplaceSmBody)
+  DataSm(DataSmBody)
+  DataSmResp(MessageIdResponse)
+  AlertNotification(AlertNotificationBody)
+  Raw(Bytes)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PduHeader {
+  command_length : UInt32
+  command_id : CommandId
+  command_status : CommandStatus
+  sequence_number : UInt32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct QuerySmBody {
+  message_id : String
+  source_addr : Address
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct QuerySmRespBody {
+  message_id : String
+  final_date : String
+  message_state : Byte
+  error_code : Byte
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ReplaceSmBody {
+  message_id : String
+  source_addr : Address
+  schedule_delivery_time : String
+  validity_period : String
+  registered_delivery : Byte
+  sm_default_msg_id : Byte
+  short_message : Bytes
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShortMessagePdu {
+  service_type : String
+  source_addr : Address
+  dest_addr : Address
+  esm_class : Byte
+  protocol_id : Byte
+  priority_flag : Byte
+  schedule_delivery_time : String
+  validity_period : String
+  registered_delivery : Byte
+  replace_if_present_flag : Byte
+  data_coding : DataCoding
+  sm_default_msg_id : Byte
+  short_message : Bytes
+}
+pub fn ShortMessagePdu::new(Address, Address, Bytes, service_type? : String, esm_class? : Byte, protocol_id? : Byte, priority_flag? : Byte, schedule_delivery_time? : String, validity_period? : String, registered_delivery? : Byte, replace_if_present_flag? : Byte, data_coding? : DataCoding, sm_default_msg_id? : Byte) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SubmitMultiBody {
+  service_type : String
+  source_addr : Address
+  dest_addresses : Array[DestinationAddress]
+  esm_class : Byte
+  protocol_id : Byte
+  priority_flag : Byte
+  schedule_delivery_time : String
+  validity_period : String
+  registered_delivery : Byte
+  replace_if_present_flag : Byte
+  data_coding : DataCoding
+  sm_default_msg_id : Byte
+  short_message : Bytes
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SubmitMultiRespBody {
+  message_id : String
+  unsuccess_smes : Array[UnsuccessSme]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Tlv {
+  tag : UInt16
+  value : Bytes
+}
+pub fn Tlv::as_c_string(Self) -> String
+pub fn Tlv::as_u16(Self) -> UInt16?
+pub fn Tlv::as_u32(Self) -> UInt32?
+pub fn Tlv::as_u8(Self) -> Byte?
+pub fn Tlv::c_string(UInt16, String) -> Self
+pub fn Tlv::is_vendor_specific(Self) -> Bool
+pub fn Tlv::message_payload(Bytes) -> Self
+pub fn Tlv::message_state(Byte) -> Self
+pub fn Tlv::network_error_code(Byte, UInt16) -> Self
+pub fn Tlv::new(UInt16, Bytes) -> Self
+pub fn Tlv::receipted_message_id(String) -> Self
+pub fn Tlv::sar_msg_ref_num(UInt16) -> Self
+pub fn Tlv::sar_segment_seqnum(Byte) -> Self
+pub fn Tlv::sar_total_segments(Byte) -> Self
+pub fn Tlv::sc_interface_version(Byte) -> Self
+pub fn Tlv::uint16(UInt16, UInt16) -> Self
+pub fn Tlv::uint32(UInt16, UInt32) -> Self
+pub fn Tlv::uint8(UInt16, Byte) -> Self
+pub fn Tlv::user_message_reference(UInt16) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Ton {
+  Unknown
+  International
+  National
+  NetworkSpecific
+  SubscriberNumber
+  Alphanumeric
+  Abbreviated
+  Other(Byte)
+}
+pub fn Ton::from_byte(Byte) -> Self
+pub fn Ton::to_byte(Self) -> Byte
+
+#derive(Eq, @debug.Debug)
+pub(all) struct UnsuccessSme {
+  dest_addr : Address
+  error_status_code : CommandStatus
+}
+
+// Type aliases
+
+// Traits

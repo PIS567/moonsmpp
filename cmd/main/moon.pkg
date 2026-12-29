@@ -1,0 +1,5 @@
+// import {
+//   "username/moonsmpp" @lib,
+// }
+
+pkgtype(kind: "executable")
