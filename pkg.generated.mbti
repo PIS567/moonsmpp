@@ -108,15 +108,39 @@ pub const TAG_USER_RESPONSE_CODE : UInt16 = 0x0205
 
 pub const TAG_USSD_SERVICE_OP : UInt16 = 0x0501
 
+pub fn build_submit_sm_parts(Address, Address, String, UInt32, UInt16, data_coding? : DataCoding?, mode? : SplitMode, registered_delivery? : Byte, service_type? : String) -> Array[Pdu] raise SmppError
+
 pub fn bytes_to_hex(Bytes) -> String
 
+pub fn can_encode_gsm7(String) -> Bool
+
+pub fn choose_data_coding(String) -> DataCoding
+
+pub fn decode_gsm7_unpacked(Bytes) -> String raise SmppError
+
 pub fn decode_header(Bytes) -> PduHeader raise SmppError
+
+pub fn decode_latin1(Bytes) -> String
 
 pub fn decode_pdu(Bytes) -> Pdu raise SmppError
 
 pub fn decode_pdu_with_limits(Bytes, DecodeLimits) -> Pdu raise SmppError
 
+pub fn decode_text(Bytes, DataCoding) -> String raise SmppError
+
+pub fn decode_ucs2(Bytes) -> String raise SmppError
+
+pub fn encode_concat_udh(ConcatInfo) -> Bytes raise SmppError
+
+pub fn encode_gsm7_unpacked(String) -> Bytes raise SmppError
+
+pub fn encode_latin1(String) -> Bytes raise SmppError
+
 pub fn encode_pdu(Pdu) -> Bytes raise SmppError
+
+pub fn encode_text(String, DataCoding) -> Bytes raise SmppError
+
+pub fn encode_ucs2(String) -> Bytes
 
 pub fn esm_has_udhi(Byte) -> Bool
 
@@ -126,7 +150,13 @@ pub fn esm_with_udhi(Byte) -> Byte
 
 pub fn find_tlv(Array[Tlv], UInt16) -> Tlv?
 
+pub fn gsm7_septet_count(String) -> Int32?
+
 pub fn hex_to_bytes(String) -> Bytes raise SmppError
+
+pub fn parse_udh(Bytes) -> ParsedUdh raise SmppError
+
+pub fn split_text_segments(String, DataCoding, mode? : SplitMode) -> Array[Bytes] raise SmppError
 
 pub fn tlv_tag_name(UInt16) -> String
 
@@ -144,6 +174,8 @@ pub suberror SmppError {
   TrailingBytes(offset~ : Int32, remaining~ : Int32)
   InvalidFieldValue(field~ : String, reason~ : String)
   TooManyTlvs(count~ : Int32, max~ : Int32)
+  UnsupportedCharacter(ch~ : Char, encoding~ : String)
+  InvalidEncoding(encoding~ : String, reason~ : String)
   InvalidHex(offset~ : Int32, reason~ : String)
 }
 
@@ -289,6 +321,14 @@ pub fn CommandStatus::name(Self) -> String
 pub fn CommandStatus::to_u32(Self) -> UInt32
 
 #derive(Eq, @debug.Debug)
+pub(all) struct ConcatInfo {
+  ref_num : UInt16
+  total_parts : Int32
+  part_num : Int32
+  is_16bit_ref : Bool
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum DataCoding {
   SmscDefault
   Ia5Ascii
@@ -337,6 +377,13 @@ pub(all) struct MessageIdResponse {
   message_id : String
 }
 
+pub struct MultipartReassembler {
+  groups : Map[String, PendingGroup]
+}
+pub fn MultipartReassembler::feed(Self, Pdu) -> ReassembledMessage? raise SmppError
+pub fn MultipartReassembler::new() -> Self
+pub fn MultipartReassembler::pending_count(Self) -> Int32
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Npi {
   Unknown
@@ -358,6 +405,14 @@ pub fn Npi::to_byte(Self) -> Byte
 pub(all) struct OutbindBody {
   system_id : String
   password : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ParsedUdh {
+  udhl : Int32
+  elements : Array[UdhElement]
+  concat : ConcatInfo?
+  payload : Bytes
 }
 
 #derive(Eq, @debug.Debug)
@@ -410,6 +465,15 @@ pub(all) struct PduHeader {
   sequence_number : UInt32
 }
 
+pub struct PendingGroup {
+  source_addr : Address
+  dest_addr : Address
+  data_coding : DataCoding
+  ref_num : UInt16
+  total_parts : Int32
+  parts : Map[Int32, Bytes]
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct QuerySmBody {
   message_id : String
@@ -423,6 +487,17 @@ pub(all) struct QuerySmRespBody {
   message_state : Byte
   error_code : Byte
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ReassembledMessage {
+  source_addr : Address
+  dest_addr : Address
+  data_coding : DataCoding
+  ref_num : UInt16?
+  total_parts : Int32
+  payload : Bytes
+}
+pub fn ReassembledMessage::decode_text(Self) -> String raise SmppError
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ReplaceSmBody {
@@ -452,6 +527,24 @@ pub(all) struct ShortMessagePdu {
   short_message : Bytes
 }
 pub fn ShortMessagePdu::new(Address, Address, Bytes, service_type? : String, esm_class? : Byte, protocol_id? : Byte, priority_flag? : Byte, schedule_delivery_time? : String, validity_period? : String, registered_delivery? : Byte, replace_if_present_flag? : Byte, data_coding? : DataCoding, sm_default_msg_id? : Byte) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SplitMode {
+  Udh8Bit
+  Udh16Bit
+  SarTlv
+}
+
+pub struct StreamDecoder {
+  limits : DecodeLimits
+  mut buf : Array[Byte]
+}
+pub fn StreamDecoder::buffered_len(Self) -> Int32
+pub fn StreamDecoder::feed(Self, Bytes) -> Array[Pdu] raise SmppError
+pub fn StreamDecoder::new(limits? : DecodeLimits) -> Self
+pub fn StreamDecoder::next_pdu(Self) -> Pdu? raise SmppError
+pub fn StreamDecoder::push(Self, Bytes) -> Unit
+pub fn StreamDecoder::reset(Self) -> Unit
 
 #derive(Eq, @debug.Debug)
 pub(all) struct SubmitMultiBody {
@@ -514,6 +607,12 @@ pub(all) enum Ton {
 }
 pub fn Ton::from_byte(Byte) -> Self
 pub fn Ton::to_byte(Self) -> Byte
+
+#derive(Eq, @debug.Debug)
+pub(all) struct UdhElement {
+  iei : Byte
+  data : Bytes
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) struct UnsuccessSme {

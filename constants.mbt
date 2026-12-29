@@ -9,6 +9,8 @@ pub suberror SmppError {
   TrailingBytes(offset~ : Int32, remaining~ : Int32)
   InvalidFieldValue(field~ : String, reason~ : String)
   TooManyTlvs(count~ : Int32, max~ : Int32)
+  UnsupportedCharacter(ch~ : Char, encoding~ : String)
+  InvalidEncoding(encoding~ : String, reason~ : String)
   InvalidHex(offset~ : Int32, reason~ : String)
 }
 
