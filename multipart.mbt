@@ -236,7 +236,11 @@ pub fn build_submit_sm_parts(
   }
   let pdus : Array[Pdu] = []
   for i in 0..<total {
-    let seq = start_sequence + i.reinterpret_as_uint()
+    let seq = if start_sequence == 0U {
+      0U
+    } else {
+      start_sequence + i.reinterpret_as_uint()
+    }
     if total == 1 {
       let sm = ShortMessagePdu::new(
         source_addr,

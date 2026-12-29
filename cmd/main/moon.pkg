@@ -1,5 +1,6 @@
-// import {
-//   "username/moonsmpp" @lib,
-// }
+import {
+  "PIS567/moonsmpp" @smpp,
+  "moonbitlang/core/env",
+}
 
 pkgtype(kind: "executable")
