@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MoonSMPP Studio — Pure MoonBit SMPP v3.4/v5.0 Wire Dissector &amp; Auditor (Wasm-GC)</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">MS</div>
+      <div>
+        <h1>MoonSMPP Studio</h1>
+        <p class="subtitle">Pure MoonBit SMPP v3.4 / v5.0 Wire Dissector, SMS Segmenter &amp; Compliance Auditor</p>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <span id="wasm-status" class="pill pill-loading">Loading wasm-gc…</span>
+      <a class="nav-link" href="https://github.com/PIS567/moonsmpp" target="_blank" rel="noopener">GitHub</a>
+      <a class="nav-link" href="https://mooncakes.io/docs/PIS567/moonsmpp" target="_blank" rel="noopener">mooncakes.io</a>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="MoonSMPP Tools">
+    <button class="tab active" role="tab" aria-selected="true" data-tab="dissector">1. Wire Dissector</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="segmenter">2. SMS Encoder &amp; Segmenter</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="auditor">3. Compliance Auditor <span id="audit-tab-badge" class="tab-badge hidden">0</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="lab">4. DLR / Time / GSM-7 Lab</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: WIRE DISSECTOR -->
+    <section id="panel-dissector" class="panel active">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>SMPP Hex Capture Stream</h2>
+            <p class="hint">Load a built-in capture preset, run the live ESME &harr; SMSC state-machine replay, or paste raw SMPP hex bytes.</p>
+          </div>
+          <div class="preset-bar">
+            <button class="btn btn-chip" data-preset="1">01 · OTP Bind</button>
+            <button class="btn btn-chip" data-preset="2">02 · CJK UDH Multipart</button>
+            <button class="btn btn-chip" data-preset="3">03 · v5.0 Cell Broadcast</button>
+            <button class="btn btn-chip" data-preset="4">04 · DLR Reconciliation</button>
+            <button class="btn btn-chip btn-warn-chip" data-preset="5">05 · Non-Compliant Audit</button>
+            <button id="btn-live-replay" class="btn btn-accent">Live ESME &harr; SMSC Replay</button>
+          </div>
+        </div>
+        <div id="preset-desc" class="preset-desc hidden"></div>
+        <textarea id="hex-input" class="mono-input" rows="4" spellcheck="false" placeholder="Paste hex-encoded SMPP PDU(s), spaces/newlines allowed..."></textarea>
+        <div class="action-row">
+          <button id="btn-dissect" class="btn btn-primary">Dissect &amp; Audit Stream</button>
+          <button id="btn-copy-hex" class="btn btn-ghost">Copy Hex</button>
+          <button id="btn-copy-json" class="btn btn-ghost">Copy Dissection JSON</button>
+          <span id="dissect-error" class="error-inline"></span>
+        </div>
+      </div>
+
+      <!-- Stream Summary Metrics -->
+      <div id="stream-summary" class="metrics-grid hidden">
+        <div class="metric-card">
+          <span class="metric-label">Decoded PDUs</span>
+          <strong id="m-pdus" class="metric-val">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Wire Bytes</span>
+          <strong id="m-bytes" class="metric-val">0 B</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Requests / Responses</span>
+          <strong id="m-req-resp" class="metric-val">0 / 0</strong>
+        </div>
+        <div class="metric-card" id="m-audit-card">
+          <span class="metric-label">Compliance Audit</span>
+          <strong id="m-audit" class="metric-val">—</strong>
+        </div>
+      </div>
+
+      <!-- Reassembled Multipart Banner -->
+      <div id="reassembled-banner" class="reassembled-box hidden"></div>
+
+      <!-- PDU Selector Strip -->
+      <div id="pdu-strip" class="pdu-strip"></div>
+
+      <!-- Selected PDU Split View -->
+      <div id="pdu-inspector" class="inspector-grid hidden">
+        <div class="card">
+          <div class="card-header compact">
+            <h3 id="hex-title">Wire Byte Map</h3>
+            <div class="legend">
+              <span class="dot dot-header"></span>Header
+              <span class="dot dot-body"></span>Body
+              <span class="dot dot-tlv"></span>TLV
+            </div>
+          </div>
+          <div id="hex-grid" class="hex-grid" aria-label="Interactive SMPP byte map"></div>
+          <div id="decoded-extras" class="extras-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header compact">
+            <h3>Field Dissection Spans</h3>
+            <span id="span-hover-info" class="hint">Hover or click any field or byte</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Offset</th>
+                  <th>Len</th>
+                  <th>Section</th>
+                  <th>Field</th>
+                  <th>Decoded Value</th>
+                </tr>
+              </thead>
+              <tbody id="span-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SMS ENCODER & SEGMENTER -->
+    <section id="panel-segmenter" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>SMS Encoder &amp; Multipart Segmenter</h2>
+            <p class="hint">Automatically selects GSM-7 vs UCS-2, computes 3GPP TS 23.038 packed 7-bit bytes, and builds wire-ready <code>submit_sm</code> PDUs.</p>
+          </div>
+          <div class="preset-bar">
+            <button class="btn btn-chip" data-sms-sample="otp">OTP (GSM-7)</button>
+            <button class="btn btn-chip" data-sms-sample="long-en">Long GSM-7 (2 parts)</button>
+            <button class="btn btn-chip" data-sms-sample="cjk">Long Chinese + Emoji (UCS-2)</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label class="field">
+            <span>Source Address</span>
+            <input id="sms-src" type="text" value="MoonSMPP" maxlength="11" />
+          </label>
+          <label class="field">
+            <span>Destination MSISDN</span>
+            <input id="sms-dst" type="text" value="8613800138000" maxlength="20" />
+          </label>
+          <label class="field">
+            <span>Concatenation Mode</span>
+            <select id="sms-mode">
+              <option value="0">UDH 8-bit Reference (IEI 0x00)</option>
+              <option value="1">UDH 16-bit Reference (IEI 0x08)</option>
+              <option value="2">SMPP SAR TLVs (0x020C / 0x020E / 0x020F)</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Message Text</span>
+          <textarea id="sms-text" class="mono-input" rows="4">【MoonSMPP 测试】您好，这是一条超过 70 字符的中文与数字混合通知短信，编号 #20261231，将在浏览器内通过纯 MoonBit WebAssembly 自动切分为多条 SMPP submit_sm PDU！🚀</textarea>
+        </label>
+
+        <div class="action-row">
+          <button id="btn-split" class="btn btn-primary">Encode &amp; Segment SMS</button>
+          <button id="btn-send-to-dissector" class="btn btn-accent" disabled>Inspect Segments in Wire Dissector &rarr;</button>
+          <span id="split-error" class="error-inline"></span>
+        </div>
+      </div>
+
+      <div id="split-metrics" class="metrics-grid hidden">
+        <div class="metric-card">
+          <span class="metric-label">Selected Data Coding</span>
+          <strong id="s-coding" class="metric-val">—</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Segments</span>
+          <strong id="s-parts" class="metric-val">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">GSM-7 Septets</span>
+          <strong id="s-septets" class="metric-val">—</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">3GPP Packed 7-bit</span>
+          <strong id="s-packed" class="metric-val">—</strong>
+        </div>
+      </div>
+
+      <div id="packed-preview" class="card hidden">
+        <div class="card-header compact">
+          <h3>3GPP TS 23.038 Packed 7-Bit Hex</h3>
+        </div>
+        <pre id="packed-hex-out" class="code-box"></pre>
+      </div>
+
+      <div id="segments-list" class="segments-list"></div>
+    </section>
+
+    <!-- TAB 3: COMPLIANCE AUDITOR -->
+    <section id="panel-auditor" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>SMPP v3.4 / v5.0 Compliance Audit Report</h2>
+            <p class="hint">Checks bind-state legality, request/response sequence pairing, duplicate &amp; out-of-range TLVs (55+ schemas), SMPP timestamps, UDH headers, payload mutual exclusion, and DLR ID reconciliation.</p>
+          </div>
+          <div class="preset-bar">
+            <button id="btn-audit-bad" class="btn btn-warn-chip">Load Non-Compliant Trace (Preset 5)</button>
+            <button id="btn-audit-replay" class="btn btn-accent">Run Clean ESME &harr; SMSC Replay</button>
+            <button id="btn-download-audit" class="btn btn-ghost">Download Audit JSON</button>
+          </div>
+        </div>
+        <div id="audit-banner" class="audit-banner">Select or dissect a trace to inspect compliance findings.</div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Severity</th>
+                <th>PDU</th>
+                <th>Seq</th>
+                <th>Rule Code</th>
+                <th>Diagnostic Message</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: DLR / TIME / GSM-7 LAB -->
+    <section id="panel-lab" class="panel">
+      <div class="lab-grid">
+        <div class="card">
+          <div class="card-header compact">
+            <h3>Appendix B Delivery Receipt (DLR) Parser</h3>
+            <div class="preset-bar">
+              <button class="btn btn-chip" data-dlr-sample="std">10-digit DLR</button>
+              <button class="btn btn-chip" data-dlr-sample="long">12-digit Undeliverable</button>
+            </div>
+          </div>
+          <textarea id="dlr-input" class="mono-input" rows="3">id:msg-20261231-001 sub:001 dlvrd:001 submit date:2612311600 done date:2612311601 stat:DELIVRD err:000 text:Payment #9082</textarea>
+          <div class="action-row">
+            <button id="btn-parse-dlr" class="btn btn-primary">Parse DLR</button>
+            <span id="dlr-error" class="error-inline"></span>
+          </div>
+          <pre id="dlr-out" class="code-box"></pre>
+        </div>
+
+        <div class="card">
+          <div class="card-header compact">
+            <h3>SMPP Timestamp Validator (<code>YYMMDDhhmmsstnnp</code>)</h3>
+            <div class="preset-bar">
+              <button class="btn btn-chip" data-time-sample="abs">Absolute +08:00</button>
+              <button class="btn btn-chip" data-time-sample="rel">Relative 24h</button>
+              <button class="btn btn-chip btn-warn-chip" data-time-sample="bad">Invalid Feb 30</button>
+            </div>
+          </div>
+          <input id="time-input" class="mono-input single" type="text" value="261231235959032+" />
+          <div class="action-row">
+            <button id="btn-parse-time" class="btn btn-primary">Validate Time</button>
+            <span id="time-error" class="error-inline"></span>
+          </div>
+          <pre id="time-out" class="code-box"></pre>
+        </div>
+
+        <div class="card">
+          <div class="card-header compact">
+            <h3>3GPP TS 23.038 Packed GSM-7 Encoder</h3>
+            <div class="preset-bar">
+              <button class="btn btn-chip" data-gsm-sample="vec">hellohello (3GPP Vector)</button>
+              <button class="btn btn-chip" data-gsm-sample="ext">Euro € + Brackets</button>
+            </div>
+          </div>
+          <input id="gsm-input" class="mono-input single" type="text" value="hellohello" />
+          <div class="action-row">
+            <button id="btn-pack-gsm" class="btn btn-primary">Pack &amp; Verify Round-Trip</button>
+            <span id="gsm-error" class="error-inline"></span>
+          </div>
+          <pre id="gsm-out" class="code-box"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Built in pure <a href="https://www.moonbitlang.com/" target="_blank" rel="noopener">MoonBit</a> &middot; Compiled to zero-import <code>wasm-gc</code> &middot; Apache-2.0 License</span>
+    <span>Package: <code>PIS567/moonsmpp</code> v0.2.0</span>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
