@@ -1,0 +1,37 @@
+// Generated file, DON'T EDIT IT
+package "PIS567/moonsmpp/cmd/wasm"
+
+// Values
+pub fn smpp_dissect_hex() -> Int32
+
+pub fn smpp_get_error_byte(Int32) -> Int32
+
+pub fn smpp_get_error_len() -> Int32
+
+pub fn smpp_get_json_byte(Int32) -> Int32
+
+pub fn smpp_get_json_len() -> Int32
+
+pub fn smpp_input_push_char(Int32) -> Unit
+
+pub fn smpp_input_reset() -> Unit
+
+pub fn smpp_pack_gsm7() -> Int32
+
+pub fn smpp_parse_dlr() -> Int32
+
+pub fn smpp_parse_time() -> Int32
+
+pub fn smpp_preset(Int32) -> Int32
+
+pub fn smpp_run_demo_replay() -> Int32
+
+pub fn smpp_split_sms(Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

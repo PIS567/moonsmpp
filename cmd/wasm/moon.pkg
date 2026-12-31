@@ -1,0 +1,8 @@
+import {
+  "PIS567/moonsmpp" @smpp,
+  "moonbitlang/core/encoding/utf8",
+}
+
+supported_targets = "wasm-gc+wasm+js"
+
+pkgtype(kind: "foreign_library")
