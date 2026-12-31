@@ -398,6 +398,33 @@ pub fn encode_pdu(pdu : Pdu) -> Bytes raise SmppError {
         write_address(body_buf, "source_addr", a.source_addr, 65)
         write_address(body_buf, "esme_addr", a.esme_addr, 65)
       }
+      BroadcastSm(b) => {
+        write_c_string(body_buf, "service_type", b.service_type, 6)
+        write_address(body_buf, "source_addr", b.source_addr, 21)
+        write_c_string(body_buf, "message_id", b.message_id, 65)
+        body_buf.write_byte(b.priority_flag)
+        write_c_string(
+          body_buf,
+          "schedule_delivery_time",
+          b.schedule_delivery_time,
+          17,
+        )
+        write_c_string(body_buf, "validity_period", b.validity_period, 17)
+        body_buf.write_byte(b.replace_if_present_flag)
+        body_buf.write_byte(b.data_coding.to_byte())
+        body_buf.write_byte(b.sm_default_msg_id)
+      }
+      BroadcastSmResp(m) | QueryBroadcastSmResp(m) =>
+        write_c_string(body_buf, "message_id", m.message_id, 65)
+      QueryBroadcastSm(q) => {
+        write_c_string(body_buf, "message_id", q.message_id, 65)
+        write_address(body_buf, "source_addr", q.source_addr, 21)
+      }
+      CancelBroadcastSm(c) => {
+        write_c_string(body_buf, "service_type", c.service_type, 6)
+        write_c_string(body_buf, "message_id", c.message_id, 65)
+        write_address(body_buf, "source_addr", c.source_addr, 21)
+      }
       Raw(raw) => body_buf.write_bytesview(raw[:])
     }
     for tlv in pdu.tlvs {
@@ -469,7 +496,8 @@ pub fn decode_pdu_with_limits(
     | EnquireLink
     | EnquireLinkResp
     | CancelSmResp
-    | ReplaceSmResp => {
+    | ReplaceSmResp
+    | CancelBroadcastSmResp => {
       parse_tlvs = false
       if r.remaining() > 0 {
         raise TrailingBytes(offset=r.pos, remaining=r.remaining())
@@ -647,6 +675,43 @@ pub fn decode_pdu_with_limits(
       let source_addr = r.read_address("source_addr", 65)
       let esme_addr = r.read_address("esme_addr", 65)
       AlertNotification({ source_addr, esme_addr, })
+    }
+    BroadcastSm => {
+      let service_type = r.read_c_string("service_type", 6)
+      let source_addr = r.read_address("source_addr", 21)
+      let message_id = r.read_c_string("message_id", 65)
+      let priority_flag = r.read_u8()
+      let schedule_delivery_time = r.read_c_string("schedule_delivery_time", 17)
+      let validity_period = r.read_c_string("validity_period", 17)
+      let replace_if_present_flag = r.read_u8()
+      let data_coding = DataCoding::from_byte(r.read_u8())
+      let sm_default_msg_id = r.read_u8()
+      BroadcastSm({
+        service_type,
+        source_addr,
+        message_id,
+        priority_flag,
+        schedule_delivery_time,
+        validity_period,
+        replace_if_present_flag,
+        data_coding,
+        sm_default_msg_id,
+      })
+    }
+    BroadcastSmResp =>
+      BroadcastSmResp({ message_id: r.read_c_string("message_id", 65), })
+    QueryBroadcastSm => {
+      let message_id = r.read_c_string("message_id", 65)
+      let source_addr = r.read_address("source_addr", 21)
+      QueryBroadcastSm({ message_id, source_addr, })
+    }
+    QueryBroadcastSmResp =>
+      QueryBroadcastSmResp({ message_id: r.read_c_string("message_id", 65), })
+    CancelBroadcastSm => {
+      let service_type = r.read_c_string("service_type", 6)
+      let message_id = r.read_c_string("message_id", 65)
+      let source_addr = r.read_address("source_addr", 21)
+      CancelBroadcastSm({ service_type, message_id, source_addr, })
     }
     Unknown(_) => {
       parse_tlvs = false

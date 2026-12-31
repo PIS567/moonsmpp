@@ -60,7 +60,7 @@ pub fn audit_pdus(pdus : Array[Pdu]) -> AuditReport {
         message: "sequence_number is 0 (spec reserves 0x00000001..0x7FFFFFFF)",
       })
     }
-    // Check duplicate TLV tags on the same PDU.
+    // Check duplicate TLV tags and validate each TLV against SMPP v3.4/v5.0 schema.
     let seen_tags : Map[UInt16, Bool] = Map([])
     for t in pdu.tlvs {
       if seen_tags.contains(t.tag) {
@@ -74,11 +74,48 @@ pub fn audit_pdus(pdus : Array[Pdu]) -> AuditReport {
       } else {
         seen_tags[t.tag] = true
       }
+      if validate_tlv(t) is Some(issue) {
+        findings.push({
+          pdu_index: idx,
+          sequence_number: seq,
+          severity: Error,
+          code: "SMPP-TLV-INVALID",
+          message: "TLV 0x\{u16_to_hex(issue.tag)} (\{issue.tag_name}): \{issue.reason}",
+        })
+      }
     }
-    // Check short_message + message_payload TLV mutual exclusion (SMPP v3.4 Sec 4.4.1)
-    // and UDHI bit consistency.
+    // Check short_message + message_payload TLV mutual exclusion (SMPP v3.4 Sec 4.4.1),
+    // UDHI bit consistency, and SMPP time format validity.
     match pdu.body {
       SubmitSm(sm) | DeliverSm(sm) => {
+        if sm.schedule_delivery_time.length() > 0 {
+          try ignore(parse_smpp_time(sm.schedule_delivery_time)) catch {
+            _ =>
+              findings.push({
+                pdu_index: idx,
+                sequence_number: seq,
+                severity: Error,
+                code: "SMPP-TIME-INVALID",
+                message: "invalid schedule_delivery_time '\{sm.schedule_delivery_time}'",
+              })
+          } noraise {
+            _ => ()
+          }
+        }
+        if sm.validity_period.length() > 0 {
+          try ignore(parse_smpp_time(sm.validity_period)) catch {
+            _ =>
+              findings.push({
+                pdu_index: idx,
+                sequence_number: seq,
+                severity: Error,
+                code: "SMPP-TIME-INVALID",
+                message: "invalid validity_period '\{sm.validity_period}'",
+              })
+          } noraise {
+            _ => ()
+          }
+        }
         let has_payload_tlv = find_tlv(pdu.tlvs, TAG_MESSAGE_PAYLOAD) is Some(_)
         if sm.short_message.length() > 0 && has_payload_tlv {
           findings.push({

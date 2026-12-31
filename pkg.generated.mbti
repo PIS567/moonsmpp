@@ -22,7 +22,31 @@ pub const INTERFACE_VERSION_50 : Byte = b'\x50'
 
 pub const TAG_ADDITIONAL_STATUS_INFO_TEXT : UInt16 = 0x001D
 
+pub const TAG_ALERT_ON_MESSAGE_DELIVERY : UInt16 = 0x130C
+
 pub const TAG_BILLING_IDENTIFICATION : UInt16 = 0x060B
+
+pub const TAG_BROADCAST_AREA_IDENTIFIER : UInt16 = 0x0606
+
+pub const TAG_BROADCAST_AREA_SUCCESS : UInt16 = 0x0608
+
+pub const TAG_BROADCAST_CHANNEL_INDICATOR : UInt16 = 0x0600
+
+pub const TAG_BROADCAST_CONTENT_TYPE : UInt16 = 0x0601
+
+pub const TAG_BROADCAST_CONTENT_TYPE_INFO : UInt16 = 0x0602
+
+pub const TAG_BROADCAST_END_TIME : UInt16 = 0x0609
+
+pub const TAG_BROADCAST_ERROR_STATUS : UInt16 = 0x0604
+
+pub const TAG_BROADCAST_FREQUENCY_INTERVAL : UInt16 = 0x0605
+
+pub const TAG_BROADCAST_MESSAGE_CLASS : UInt16 = 0x0603
+
+pub const TAG_BROADCAST_REP_NUM : UInt16 = 0x0607
+
+pub const TAG_BROADCAST_SERVICE_GROUP : UInt16 = 0x060A
 
 pub const TAG_CALLBACK_NUM : UInt16 = 0x0381
 
@@ -36,6 +60,12 @@ pub const TAG_DELIVERY_FAILURE_REASON : UInt16 = 0x0425
 
 pub const TAG_DESTINATION_PORT : UInt16 = 0x020B
 
+pub const TAG_DEST_ADDR_NP_COUNTRY : UInt16 = 0x0613
+
+pub const TAG_DEST_ADDR_NP_INFORMATION : UInt16 = 0x0612
+
+pub const TAG_DEST_ADDR_NP_RESOLUTION : UInt16 = 0x0611
+
 pub const TAG_DEST_ADDR_SUBUNIT : UInt16 = 0x0005
 
 pub const TAG_DEST_BEARER_TYPE : UInt16 = 0x0007
@@ -47,6 +77,8 @@ pub const TAG_DEST_NETWORK_TYPE : UInt16 = 0x0006
 pub const TAG_DEST_SUBADDRESS : UInt16 = 0x0203
 
 pub const TAG_DEST_TELEMATICS_ID : UInt16 = 0x0008
+
+pub const TAG_DISPLAY_TIME : UInt16 = 0x1201
 
 pub const TAG_DPF_RESULT : UInt16 = 0x0420
 
@@ -65,6 +97,8 @@ pub const TAG_MORE_MESSAGES_TO_SEND : UInt16 = 0x0426
 pub const TAG_MS_AVAILABILITY_STATUS : UInt16 = 0x0422
 
 pub const TAG_MS_MSG_WAIT_FACILITIES : UInt16 = 0x0030
+
+pub const TAG_MS_VALIDITY : UInt16 = 0x1204
 
 pub const TAG_NETWORK_ERROR_CODE : UInt16 = 0x0423
 
@@ -87,6 +121,8 @@ pub const TAG_SAR_TOTAL_SEGMENTS : UInt16 = 0x020E
 pub const TAG_SC_INTERFACE_VERSION : UInt16 = 0x0210
 
 pub const TAG_SET_DPF : UInt16 = 0x0421
+
+pub const TAG_SMS_SIGNAL : UInt16 = 0x1203
 
 pub const TAG_SOURCE_ADDR_SUBUNIT : UInt16 = 0x000D
 
@@ -118,6 +154,10 @@ pub fn can_encode_gsm7(String) -> Bool
 
 pub fn choose_data_coding(String) -> DataCoding
 
+pub fn decode_gsm7_national(Bytes, NationalLanguage) -> String raise SmppError
+
+pub fn decode_gsm7_packed(Bytes, Int32, fill_bits? : Int32) -> String raise SmppError
+
 pub fn decode_gsm7_unpacked(Bytes) -> String raise SmppError
 
 pub fn decode_header(Bytes) -> PduHeader raise SmppError
@@ -130,9 +170,19 @@ pub fn decode_pdu_with_limits(Bytes, DecodeLimits) -> Pdu raise SmppError
 
 pub fn decode_text(Bytes, DataCoding) -> String raise SmppError
 
+pub fn decode_tlv_human(Tlv) -> String
+
 pub fn decode_ucs2(Bytes) -> String raise SmppError
 
+pub fn decode_udh_elements(ParsedUdh) -> Array[UdhTypedElement]
+
+pub fn dissect_pdu(Bytes, limits? : DecodeLimits) -> DissectedPdu raise SmppError
+
 pub fn encode_concat_udh(ConcatInfo) -> Bytes raise SmppError
+
+pub fn encode_gsm7_national(String, NationalLanguage) -> Bytes raise SmppError
+
+pub fn encode_gsm7_packed(String, fill_bits? : Int32) -> (Bytes, Int32) raise SmppError
 
 pub fn encode_gsm7_unpacked(String) -> Bytes raise SmppError
 
@@ -143,6 +193,8 @@ pub fn encode_pdu(Pdu) -> Bytes raise SmppError
 pub fn encode_text(String, DataCoding) -> Bytes raise SmppError
 
 pub fn encode_ucs2(String) -> Bytes
+
+pub fn encode_udh_elements(Array[UdhTypedElement]) -> Bytes raise SmppError
 
 pub fn esm_has_udhi(Byte) -> Bool
 
@@ -158,17 +210,35 @@ pub fn gsm7_septet_count(String) -> Int32?
 
 pub fn hex_to_bytes(String) -> Bytes raise SmppError
 
+pub fn national_single_shift_char(NationalLanguage, Byte) -> Char?
+
+pub fn pack_gsm7_septets(Bytes, fill_bits? : Int32) -> Bytes raise SmppError
+
+pub fn pack_gsm7_with_udh(Bytes, String) -> (Bytes, Int32) raise SmppError
+
 pub fn parse_dlr(String) -> DeliveryReceipt raise SmppError
+
+pub fn parse_smpp_time(String) -> SmppTime raise SmppError
 
 pub fn parse_udh(Bytes) -> ParsedUdh raise SmppError
 
 pub fn split_text_segments(String, DataCoding, mode? : SplitMode) -> Array[Bytes] raise SmppError
+
+pub fn tlv_spec(UInt16) -> TlvSpec?
 
 pub fn tlv_tag_name(UInt16) -> String
 
 pub fn u16_to_hex(UInt16) -> String
 
 pub fn u32_to_hex(UInt32) -> String
+
+pub fn udh_fill_bits(Int32) -> Int32
+
+pub fn unpack_gsm7_septets(Bytes, Int32, fill_bits? : Int32) -> Bytes raise SmppError
+
+pub fn unpack_gsm7_with_udh(Bytes, Int32) -> (ParsedUdh, String) raise SmppError
+
+pub fn validate_tlv(Tlv) -> TlvValidationIssue?
 
 // Errors
 #derive(Eq, @debug.Debug)
@@ -224,6 +294,7 @@ pub(all) struct AuditReport {
   findings : Array[AuditFinding]
 }
 pub fn AuditReport::format_text(Self) -> String
+pub fn AuditReport::to_json_string(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) enum AuditSeverity {
@@ -248,6 +319,26 @@ pub fn BindRequest::new(String, String, system_type? : String, interface_version
 #derive(Eq, @debug.Debug)
 pub(all) struct BindResponse {
   system_id : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BroadcastSmBody {
+  service_type : String
+  source_addr : Address
+  message_id : String
+  priority_flag : Byte
+  schedule_delivery_time : String
+  validity_period : String
+  replace_if_present_flag : Byte
+  data_coding : DataCoding
+  sm_default_msg_id : Byte
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CancelBroadcastSmBody {
+  service_type : String
+  message_id : String
+  source_addr : Address
 }
 
 #derive(Eq, @debug.Debug)
@@ -287,6 +378,12 @@ pub(all) enum CommandId {
   AlertNotification
   DataSm
   DataSmResp
+  BroadcastSm
+  BroadcastSmResp
+  QueryBroadcastSm
+  QueryBroadcastSmResp
+  CancelBroadcastSm
+  CancelBroadcastSmResp
   Unknown(UInt32)
 }
 pub fn CommandId::from_u32(UInt32) -> Self
@@ -417,12 +514,26 @@ pub(all) struct DeliveryReceipt {
   tlv_message_state : DlrState?
 }
 pub fn DeliveryReceipt::format(Self) -> String
+pub fn DeliveryReceipt::to_json_string(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) enum DestinationAddress {
   Sme(Address)
   DistributionList(String)
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DissectedPdu {
+  pdu : Pdu
+  total_bytes : Int32
+  wire_hex : String
+  spans : Array[FieldSpan]
+  decoded_text : String?
+  dlr : DeliveryReceipt?
+  tlv_issues : Array[TlvValidationIssue]
+}
+pub fn DissectedPdu::format_table(Self) -> String
+pub fn DissectedPdu::to_json_string(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) enum DlrState {
@@ -439,6 +550,16 @@ pub(all) enum DlrState {
 pub fn DlrState::from_str(String) -> Self
 pub fn DlrState::from_tlv_byte(Byte) -> Self
 pub fn DlrState::to_code(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FieldSpan {
+  offset : Int32
+  length : Int32
+  section : String
+  name : String
+  value : String
+  hex : String
+}
 
 #derive(Eq, @debug.Debug)
 pub struct InFlightRequest {
@@ -458,6 +579,17 @@ pub struct MultipartReassembler {
 pub fn MultipartReassembler::feed(Self, Pdu) -> ReassembledMessage? raise SmppError
 pub fn MultipartReassembler::new() -> Self
 pub fn MultipartReassembler::pending_count(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NationalLanguage {
+  Default
+  Turkish
+  Spanish
+  Portuguese
+  Other(Byte)
+}
+pub fn NationalLanguage::from_byte(Byte) -> Self
+pub fn NationalLanguage::to_byte(Self) -> Byte
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Npi {
@@ -529,6 +661,11 @@ pub(all) enum PduBody {
   DataSm(DataSmBody)
   DataSmResp(MessageIdResponse)
   AlertNotification(AlertNotificationBody)
+  BroadcastSm(BroadcastSmBody)
+  BroadcastSmResp(MessageIdResponse)
+  QueryBroadcastSm(QueryBroadcastSmBody)
+  QueryBroadcastSmResp(MessageIdResponse)
+  CancelBroadcastSm(CancelBroadcastSmBody)
   Raw(Bytes)
 }
 
@@ -547,6 +684,12 @@ pub struct PendingGroup {
   ref_num : UInt16
   total_parts : Int32
   parts : Map[Int32, Bytes]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct QueryBroadcastSmBody {
+  message_id : String
+  source_addr : Address
 }
 
 #derive(Eq, @debug.Debug)
@@ -670,6 +813,16 @@ pub(all) struct ShortMessagePdu {
 pub fn ShortMessagePdu::new(Address, Address, Bytes, service_type? : String, esm_class? : Byte, protocol_id? : Byte, priority_flag? : Byte, schedule_delivery_time? : String, validity_period? : String, registered_delivery? : Byte, replace_if_present_flag? : Byte, data_coding? : DataCoding, sm_default_msg_id? : Byte) -> Self
 
 #derive(Eq, @debug.Debug)
+pub(all) enum SmppTime {
+  Immediate
+  Absolute(year~ : Int32, month~ : Int32, day~ : Int32, hour~ : Int32, minute~ : Int32, second~ : Int32, tenths~ : Int32, offset_quarters~ : Int32, positive_offset~ : Bool)
+  Relative(years~ : Int32, months~ : Int32, days~ : Int32, hours~ : Int32, minutes~ : Int32, seconds~ : Int32)
+}
+pub fn SmppTime::format_iso(Self) -> String
+pub fn SmppTime::format_wire(Self) -> String
+pub fn SmppTime::relative_seconds(Self) -> Int64?
+
+#derive(Eq, @debug.Debug)
 pub(all) enum SplitMode {
   Udh8Bit
   Udh16Bit
@@ -679,9 +832,14 @@ pub(all) enum SplitMode {
 pub struct StreamDecoder {
   limits : DecodeLimits
   mut buf : Array[Byte]
+  mut read_pos : Int32
+  mut frames_decoded : UInt64
+  mut bytes_consumed : UInt64
 }
 pub fn StreamDecoder::buffered_len(Self) -> Int32
+pub fn StreamDecoder::bytes_consumed(Self) -> UInt64
 pub fn StreamDecoder::feed(Self, Bytes) -> Array[Pdu] raise SmppError
+pub fn StreamDecoder::frames_decoded(Self) -> UInt64
 pub fn StreamDecoder::new(limits? : DecodeLimits) -> Self
 pub fn StreamDecoder::next_pdu(Self) -> Pdu? raise SmppError
 pub fn StreamDecoder::push(Self, Bytes) -> Unit
@@ -736,6 +894,32 @@ pub fn Tlv::uint8(UInt16, Byte) -> Self
 pub fn Tlv::user_message_reference(UInt16) -> Self
 
 #derive(Eq, @debug.Debug)
+pub(all) struct TlvSpec {
+  tag : UInt16
+  name : String
+  kind : TlvValueKind
+  since_version : Byte
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TlvValidationIssue {
+  tag : UInt16
+  tag_name : String
+  reason : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TlvValueKind {
+  UInt8(min~ : Int32, max~ : Int32)
+  UInt16
+  UInt32
+  COctet(min~ : Int32, max~ : Int32)
+  Octet(min~ : Int32, max~ : Int32)
+  NetworkErrorCode
+  EmptyOrUInt8
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Ton {
   Unknown
   International
@@ -753,6 +937,17 @@ pub fn Ton::to_byte(Self) -> Byte
 pub(all) struct UdhElement {
   iei : Byte
   data : Bytes
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum UdhTypedElement {
+  Concat(ConcatInfo)
+  Port8Bit(dest_port~ : Byte, src_port~ : Byte)
+  Port16Bit(dest_port~ : UInt16, src_port~ : UInt16)
+  SpecialMessageIndication(store~ : Bool, indicator_type~ : Byte, count~ : Byte)
+  NationalSingleShift(NationalLanguage)
+  NationalLockingShift(NationalLanguage)
+  Raw(iei~ : Byte, data~ : Bytes)
 }
 
 #derive(Eq, @debug.Debug)

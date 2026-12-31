@@ -221,6 +221,38 @@ pub(all) struct AlertNotificationBody {
 }
 
 ///|
+/// Body for SMPP v5.0 `broadcast_sm` (mandatory fields; area/content/frequency carried via TLVs).
+#derive(Eq, Debug)
+pub(all) struct BroadcastSmBody {
+  service_type : String
+  source_addr : Address
+  message_id : String
+  priority_flag : Byte
+  schedule_delivery_time : String
+  validity_period : String
+  replace_if_present_flag : Byte
+  data_coding : DataCoding
+  sm_default_msg_id : Byte
+}
+
+///|
+/// Body for SMPP v5.0 `query_broadcast_sm`.
+#derive(Eq, Debug)
+pub(all) struct QueryBroadcastSmBody {
+  message_id : String
+  source_addr : Address
+}
+
+///|
+/// Body for SMPP v5.0 `cancel_broadcast_sm`.
+#derive(Eq, Debug)
+pub(all) struct CancelBroadcastSmBody {
+  service_type : String
+  message_id : String
+  source_addr : Address
+}
+
+///|
 /// Typed SMPP PDU payload variants.
 #derive(Eq, Debug)
 pub(all) enum PduBody {
@@ -245,6 +277,11 @@ pub(all) enum PduBody {
   DataSm(DataSmBody)
   DataSmResp(MessageIdResponse)
   AlertNotification(AlertNotificationBody)
+  BroadcastSm(BroadcastSmBody)
+  BroadcastSmResp(MessageIdResponse)
+  QueryBroadcastSm(QueryBroadcastSmBody)
+  QueryBroadcastSmResp(MessageIdResponse)
+  CancelBroadcastSm(CancelBroadcastSmBody)
   Raw(Bytes)
 }
 
@@ -327,7 +364,7 @@ pub fn Pdu::effective_payload(self : Pdu) -> Bytes {
           None => b""
         }
       }
-    DataSm(_) =>
+    DataSm(_) | BroadcastSm(_) =>
       match find_tlv(self.tlvs, TAG_MESSAGE_PAYLOAD) {
         Some(t) => t.value
         None => b""

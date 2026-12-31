@@ -63,6 +63,12 @@ pub(all) enum CommandId {
   AlertNotification
   DataSm
   DataSmResp
+  BroadcastSm
+  BroadcastSmResp
+  QueryBroadcastSm
+  QueryBroadcastSmResp
+  CancelBroadcastSm
+  CancelBroadcastSmResp
   Unknown(UInt32)
 }
 
@@ -96,6 +102,12 @@ pub fn CommandId::to_u32(self : CommandId) -> UInt32 {
     AlertNotification => 0x00000102U
     DataSm => 0x00000103U
     DataSmResp => 0x80000103U
+    BroadcastSm => 0x00000111U
+    BroadcastSmResp => 0x80000111U
+    QueryBroadcastSm => 0x00000112U
+    QueryBroadcastSmResp => 0x80000112U
+    CancelBroadcastSm => 0x00000113U
+    CancelBroadcastSmResp => 0x80000113U
     Unknown(raw) => raw
   }
 }
@@ -130,6 +142,12 @@ pub fn CommandId::from_u32(raw : UInt32) -> CommandId {
     0x00000102U => AlertNotification
     0x00000103U => DataSm
     0x80000103U => DataSmResp
+    0x00000111U => BroadcastSm
+    0x80000111U => BroadcastSmResp
+    0x00000112U => QueryBroadcastSm
+    0x80000112U => QueryBroadcastSmResp
+    0x00000113U => CancelBroadcastSm
+    0x80000113U => CancelBroadcastSmResp
     _ => Unknown(raw)
   }
 }
@@ -156,6 +174,9 @@ pub fn CommandId::response_id(self : CommandId) -> CommandId? {
     EnquireLink => Some(EnquireLinkResp)
     SubmitMulti => Some(SubmitMultiResp)
     DataSm => Some(DataSmResp)
+    BroadcastSm => Some(BroadcastSmResp)
+    QueryBroadcastSm => Some(QueryBroadcastSmResp)
+    CancelBroadcastSm => Some(CancelBroadcastSmResp)
     _ => None
   }
 }
@@ -190,6 +211,12 @@ pub fn CommandId::name(self : CommandId) -> String {
     AlertNotification => "alert_notification"
     DataSm => "data_sm"
     DataSmResp => "data_sm_resp"
+    BroadcastSm => "broadcast_sm"
+    BroadcastSmResp => "broadcast_sm_resp"
+    QueryBroadcastSm => "query_broadcast_sm"
+    QueryBroadcastSmResp => "query_broadcast_sm_resp"
+    CancelBroadcastSm => "cancel_broadcast_sm"
+    CancelBroadcastSmResp => "cancel_broadcast_sm_resp"
     Unknown(raw) => "unknown(0x\{u32_to_hex(raw)})"
   }
 }

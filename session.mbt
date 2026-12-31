@@ -172,7 +172,10 @@ fn Session::can_send_request(self : Session, cmd : CommandId) -> Bool {
       | QuerySm
       | CancelSm
       | ReplaceSm
-      | DataSm,
+      | DataSm
+      | BroadcastSm
+      | QueryBroadcastSm
+      | CancelBroadcastSm,
     ) => true
     (Smsc, BoundRx | BoundTrx, DeliverSm | DataSm) => true
     (_, BoundTx | BoundRx | BoundTrx, EnquireLink | Unbind) => true
@@ -193,7 +196,10 @@ fn Session::can_receive_request(self : Session, cmd : CommandId) -> Bool {
       | QuerySm
       | CancelSm
       | ReplaceSm
-      | DataSm,
+      | DataSm
+      | BroadcastSm
+      | QueryBroadcastSm
+      | CancelBroadcastSm,
     ) => true
     (Esme, BoundRx | BoundTrx, DeliverSm | DataSm) => true
     (_, BoundTx | BoundRx | BoundTrx, EnquireLink | Unbind) => true
