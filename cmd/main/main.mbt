@@ -1,8 +1,6 @@
 ///|
 fn print_usage() -> Unit {
-  println(
-    "moonsmpp — Pure MoonBit SMPP v3.4/v5.0 Toolkit & Compliance Auditor",
-  )
+  println("moonsmpp v0.2.0 — Pure MoonBit SMPP v3.4/v5.0 Toolkit & Auditor")
   println("")
   println("Commands:")
   println(
@@ -12,13 +10,28 @@ fn print_usage() -> Unit {
     "  decode-hex <HEX>              Decode one or more hex-encoded SMPP PDUs",
   )
   println(
+    "  dissect-hex <HEX>             Byte-offset wire dissection table for hex PDU(s)",
+  )
+  println(
+    "  dissect-json <HEX>            Structured JSON byte-span dissection",
+  )
+  println(
     "  split <SRC> <DST> <TEXT>      Encode & segment SMS into submit_sm PDUs",
   )
   println(
-    "  parse-dlr <DLR_TEXT>          Parse an SMPP Appendix B Delivery Receipt",
+    "  pack-gsm7 <TEXT>              Pack text into 3GPP TS 23.038 7-bit packed hex",
+  )
+  println(
+    "  parse-dlr <DLR_TEXT>          Parse SMPP Appendix B Delivery Receipt",
+  )
+  println(
+    "  parse-time <SMPP_TIME>        Parse/validate SMPP YYMMDDhhmmsstnnp timestamp",
   )
   println(
     "  audit-hex <HEX_STREAM>        Audit a hex-encoded SMPP capture stream",
+  )
+  println(
+    "  audit-json <HEX_STREAM>       Audit a hex-encoded SMPP stream as JSON",
   )
 }
 
@@ -46,8 +59,13 @@ fn describe_pdu(idx : Int32, pdu : @smpp.Pdu) -> String {
       }
       "\{base}\{dlr_tag}\{udhi_tag} \{sm.source_addr.addr} -> \{sm.dest_addr.addr} payload=\{pdu.effective_payload().length()}B"
     }
-    @smpp.SubmitSmResp(m) | @smpp.DeliverSmResp(m) | @smpp.DataSmResp(m) =>
-      "\{base} message_id=\{m.message_id}"
+    @smpp.SubmitSmResp(m)
+    | @smpp.DeliverSmResp(m)
+    | @smpp.DataSmResp(m)
+    | @smpp.BroadcastSmResp(m)
+    | @smpp.QueryBroadcastSmResp(m) => "\{base} message_id=\{m.message_id}"
+    @smpp.BroadcastSm(b) =>
+      "\{base} [v5 Broadcast] \{b.source_addr.addr} msg_id=\{b.message_id}"
     _ => base
   }
 }
@@ -89,8 +107,8 @@ fn run_demo() -> Unit raise @smpp.SmppError {
   trace.push(bind_resp)
   ignore(esme.receive_pdu(bind_resp, 120L))
 
-  // 2. Build multipart Chinese UCS-2 submit_sm PDUs, stream over wire in 17-byte TCP chunks
-  let long_msg = "【MoonSMPP 演示】您的企业短信通道已通过 SMPP v3.4 联调测试。本条长短信包含中英文与编号 #20261229，会自动按 UCS-2 与 8-bit UDH 切分并在 SMSC 端乱序重组验收。"
+  // 2. Build multipart Chinese UCS-2 submit_sm PDUs, stream in 17-byte TCP chunks
+  let long_msg = "【MoonSMPP 演示】您的企业短信通道已通过 SMPP v3.4 联调测试。本条长短信包含中英文与编号 #20261231，会自动按 UCS-2 与 8-bit UDH 切分并在 SMSC 端乱序重组验收。"
   let parts = @smpp.build_submit_sm_parts(
     @smpp.Address::alphanumeric("MoonSMPP"),
     @smpp.Address::international("8613800138000"),
@@ -136,7 +154,6 @@ fn run_demo() -> Unit raise @smpp.SmppError {
       last_msg_id = m.message_id
     }
   }
-  // Feed in reverse order to demonstrate out-of-order reassembly
   let mut reassembled_text = ""
   for i in 0..<received_on_wire.length() {
     let rev = received_on_wire.length() - 1 - i
@@ -151,8 +168,8 @@ fn run_demo() -> Unit raise @smpp.SmppError {
     id: last_msg_id,
     sub: "001",
     dlvrd: "001",
-    submit_date: "2612291400",
-    done_date: "2612291401",
+    submit_date: "2612311600",
+    done_date: "2612311601",
     stat: @smpp.Delivered,
     err: "000",
     text: "MoonSMPP OK",
@@ -198,7 +215,6 @@ fn run_demo() -> Unit raise @smpp.SmppError {
   trace.push(smsc_unb.outgoing[0])
   ignore(esme.receive_pdu(smsc_unb.outgoing[0], 32020L))
 
-  // Print trace + reassembly + audit summary
   for i in 0..<trace.length() {
     println(describe_pdu(i, trace[i]))
   }
@@ -223,6 +239,18 @@ fn main {
       if dec.buffered_len() > 0 {
         println("Warning: \{dec.buffered_len()} trailing undecoded bytes")
       }
+    } else if args[1] == "dissect-hex" && args.length() >= 3 {
+      let bytes = @smpp.hex_to_bytes(args[2])
+      let dec = @smpp.StreamDecoder::new()
+      let pdus = dec.feed(bytes)
+      for p in pdus {
+        let dis = @smpp.dissect_pdu(@smpp.encode_pdu(p))
+        println(dis.format_table())
+      }
+    } else if args[1] == "dissect-json" && args.length() >= 3 {
+      let bytes = @smpp.hex_to_bytes(args[2])
+      let dis = @smpp.dissect_pdu(bytes)
+      println(dis.to_json_string())
     } else if args[1] == "split" && args.length() >= 5 {
       let src = @smpp.Address::alphanumeric(args[2])
       let dst = @smpp.Address::international(args[3])
@@ -236,17 +264,29 @@ fn main {
           "Part \{i + 1} (\{wire.length()}B): \{@smpp.bytes_to_hex(wire)}",
         )
       }
+    } else if args[1] == "pack-gsm7" && args.length() >= 3 {
+      let (packed, septets) = @smpp.encode_gsm7_packed(args[2])
+      println(
+        "septets=\{septets} bytes=\{packed.length()} hex=\{@smpp.bytes_to_hex(packed)}",
+      )
     } else if args[1] == "parse-dlr" && args.length() >= 3 {
       let dlr = @smpp.parse_dlr(args[2])
-      println(
-        "DLR id=\{dlr.id} stat=\{dlr.stat.to_code()} err=\{dlr.err} sub=\{dlr.sub} dlvrd=\{dlr.dlvrd} submit=\{dlr.submit_date} done=\{dlr.done_date} text=\{dlr.text}",
-      )
+      println(dlr.to_json_string())
+    } else if args[1] == "parse-time" && args.length() >= 3 {
+      let t = @smpp.parse_smpp_time(args[2])
+      println("wire=\{t.format_wire()} iso=\{t.format_iso()}")
     } else if args[1] == "audit-hex" && args.length() >= 3 {
       let bytes = @smpp.hex_to_bytes(args[2])
       let dec = @smpp.StreamDecoder::new()
       let pdus = dec.feed(bytes)
       let report = @smpp.audit_pdus(pdus)
       println(report.format_text())
+    } else if args[1] == "audit-json" && args.length() >= 3 {
+      let bytes = @smpp.hex_to_bytes(args[2])
+      let dec = @smpp.StreamDecoder::new()
+      let pdus = dec.feed(bytes)
+      let report = @smpp.audit_pdus(pdus)
+      println(report.to_json_string())
     } else {
       print_usage()
     }

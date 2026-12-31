@@ -1,0 +1,12 @@
+.DS_Store
+_build/
+target/
+target
+.mooncakes/
+.moonagent/
+.githooks/
+
+# Exclude local proposal notes, GitHub Pages Wasm Studio bundle, and build scripts from mooncakes.io package
+PROPOSAL.md
+web/
+scripts/
