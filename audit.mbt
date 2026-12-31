@@ -141,6 +141,63 @@ pub fn audit_pdus(pdus : Array[Pdu]) -> AuditReport {
             _ => ()
           }
         }
+        if pdu.command_id == DeliverSm && esm_is_delivery_receipt(sm.esm_class) {
+          try extract_dlr_from_deliver_sm(pdu) catch {
+            _ =>
+              findings.push({
+                pdu_index: idx,
+                sequence_number: seq,
+                severity: Warning,
+                code: "SMPP-DLR-MALFORMED",
+                message: "deliver_sm sets SMSC DLR flag in esm_class but payload is not a valid Appendix B delivery receipt",
+              })
+          } noraise {
+            Some(dlr) =>
+              if dlr.tlv_message_id is Some(tlv_id) &&
+                tlv_id.length() > 0 &&
+                dlr.id.length() > 0 &&
+                tlv_id != dlr.id {
+                findings.push({
+                  pdu_index: idx,
+                  sequence_number: seq,
+                  severity: Warning,
+                  code: "SMPP-DLR-MISMATCH",
+                  message: "receipted_message_id TLV ('\{tlv_id}') disagrees with DLR body id ('\{dlr.id}')",
+                })
+              }
+            None => ()
+          }
+        }
+      }
+      BroadcastSm(b) => {
+        if b.schedule_delivery_time.length() > 0 {
+          try ignore(parse_smpp_time(b.schedule_delivery_time)) catch {
+            _ =>
+              findings.push({
+                pdu_index: idx,
+                sequence_number: seq,
+                severity: Error,
+                code: "SMPP-TIME-INVALID",
+                message: "invalid broadcast schedule_delivery_time '\{b.schedule_delivery_time}'",
+              })
+          } noraise {
+            _ => ()
+          }
+        }
+        if b.validity_period.length() > 0 {
+          try ignore(parse_smpp_time(b.validity_period)) catch {
+            _ =>
+              findings.push({
+                pdu_index: idx,
+                sequence_number: seq,
+                severity: Error,
+                code: "SMPP-TIME-INVALID",
+                message: "invalid broadcast validity_period '\{b.validity_period}'",
+              })
+          } noraise {
+            _ => ()
+          }
+        }
       }
       _ => ()
     }
@@ -202,6 +259,17 @@ pub fn audit_pdus(pdus : Array[Pdu]) -> AuditReport {
           severity: Error,
           code: "SMPP-STATE-DELIVER",
           message: "deliver_sm sent while session state is \{bound_state.name()} (requires BOUND_RX or BOUND_TRX)",
+        })
+      }
+      if pdu.command_id == BroadcastSm &&
+        bound_state != BoundTx &&
+        bound_state != BoundTrx {
+        findings.push({
+          pdu_index: idx,
+          sequence_number: seq,
+          severity: Error,
+          code: "SMPP-STATE-BROADCAST",
+          message: "broadcast_sm sent while session state is \{bound_state.name()} (requires BOUND_TX or BOUND_TRX)",
         })
       }
       if pdu.command_id.response_id() is Some(_) {

@@ -33,6 +33,322 @@ fn print_usage() -> Unit {
   println(
     "  audit-json <HEX_STREAM>       Audit a hex-encoded SMPP stream as JSON",
   )
+  println(
+    "  preset <1..5>                 Emit canonical hex capture stream for examples 1..5",
+  )
+}
+
+///|
+fn encode_trace_hex(pdus : Array[@smpp.Pdu]) -> String raise @smpp.SmppError {
+  let buf = Buffer(capacity=512)
+  for p in pdus {
+    buf.write_bytesview(@smpp.encode_pdu(p)[:])
+  }
+  @smpp.bytes_to_hex(buf.to_bytes())
+}
+
+///|
+fn build_preset_trace(id : String) -> Array[@smpp.Pdu] raise @smpp.SmppError {
+  if id == "1" {
+    // 01: Bind Transceiver + GSM-7 OTP Submit + EnquireLink + Unbind
+    let bind_req = @smpp.Pdu::new(
+      @smpp.BindTransceiver,
+      1U,
+      @smpp.BindTransceiver(
+        @smpp.BindRequest::new("esme_otp", "s3cr3t", system_type="OTP"),
+      ),
+    )
+    let bind_resp = @smpp.Pdu::new(
+      @smpp.BindTransceiverResp,
+      1U,
+      @smpp.BindTransceiverResp({ system_id: "smsc_gw01", }),
+      tlvs=[@smpp.Tlv::sc_interface_version(@smpp.INTERFACE_VERSION_34)],
+    )
+    let otp = @smpp.Pdu::new(
+      @smpp.SubmitSm,
+      2U,
+      @smpp.SubmitSm(
+        @smpp.ShortMessagePdu::new(
+          @smpp.Address::alphanumeric("MoonSMPP"),
+          @smpp.Address::international("8613800138000"),
+          @smpp.encode_gsm7_unpacked(
+            "Your MoonSMPP code is 849201. Valid for 5 min.",
+          ),
+          registered_delivery=b'\x01',
+        ),
+      ),
+      tlvs=[@smpp.Tlv::user_message_reference(0x1042)],
+    )
+    let otp_resp = @smpp.Pdu::new(
+      @smpp.SubmitSmResp,
+      2U,
+      @smpp.SubmitSmResp({ message_id: "otp-20261231-849201", }),
+    )
+    [
+      bind_req,
+      bind_resp,
+      otp,
+      otp_resp,
+      @smpp.Pdu::enquire_link(3U),
+      @smpp.Pdu::enquire_link_resp(3U),
+      @smpp.Pdu::unbind(4U),
+      @smpp.Pdu::unbind_resp(4U),
+    ]
+  } else if id == "2" {
+    // 02: Chinese + Emoji UCS-2 UDH-8bit Multipart SMS
+    let bind_req = @smpp.Pdu::new(
+      @smpp.BindTransceiver,
+      1U,
+      @smpp.BindTransceiver(
+        @smpp.BindRequest::new("esme_cjk", "pass_cjk", system_type="BULK"),
+      ),
+    )
+    let bind_resp = @smpp.Pdu::new(
+      @smpp.BindTransceiverResp,
+      1U,
+      @smpp.BindTransceiverResp({ system_id: "smsc_cn01", }),
+      tlvs=[@smpp.Tlv::sc_interface_version(@smpp.INTERFACE_VERSION_34)],
+    )
+    let long_msg = "【MoonSMPP 长短信示例】您好，这是一条超过 70 字符的中文与数字混合通知短信，编号 #20261231-9988，系统自动按 UCS-2 编码与 8-bit UDH 协议头切分为多个分片传输并在接收端无损重组。"
+    let parts = @smpp.build_submit_sm_parts(
+      @smpp.Address::alphanumeric("MoonSMPP"),
+      @smpp.Address::international("8613900139000"),
+      long_msg,
+      2U,
+      0x2A,
+      mode=@smpp.Udh8Bit,
+    )
+    let trace : Array[@smpp.Pdu] = [bind_req, bind_resp]
+    for i in 0..<parts.length() {
+      let part = parts[i]
+      trace.push(part)
+      trace.push(
+        @smpp.Pdu::new(
+          @smpp.SubmitSmResp,
+          part.sequence_number,
+          @smpp.SubmitSmResp({ message_id: "cjk-part-\{i + 1}", }),
+        ),
+      )
+    }
+    trace
+  } else if id == "3" {
+    // 03: SMPP v5.0 Cell Broadcast (broadcast_sm + query + cancel + v5 TLVs)
+    let bind_req = @smpp.Pdu::new(
+      @smpp.BindTransmitter,
+      1U,
+      @smpp.BindTransmitter(
+        @smpp.BindRequest::new(
+          "cbs_alert",
+          "v5_pass",
+          system_type="CBS",
+          interface_version=@smpp.INTERFACE_VERSION_50,
+        ),
+      ),
+    )
+    let bind_resp = @smpp.Pdu::new(
+      @smpp.BindTransmitterResp,
+      1U,
+      @smpp.BindTransmitterResp({ system_id: "smsc_v5_cbs", }),
+      tlvs=[@smpp.Tlv::sc_interface_version(@smpp.INTERFACE_VERSION_50)],
+    )
+    let bcast = @smpp.Pdu::new(
+      @smpp.BroadcastSm,
+      2U,
+      @smpp.BroadcastSm({
+        service_type: "CBS",
+        source_addr: @smpp.Address::alphanumeric("ALERT"),
+        message_id: "cbs-2026-001",
+        priority_flag: b'\x03',
+        schedule_delivery_time: "261231160000032+",
+        validity_period: "000000020000000R",
+        replace_if_present_flag: b'\x00',
+        data_coding: @smpp.SmscDefault,
+        sm_default_msg_id: b'\x00',
+      }),
+      tlvs=[
+        @smpp.Tlv::new(
+          @smpp.TAG_BROADCAST_AREA_IDENTIFIER,
+          b"\x01\x43\x4E\x2D\x53\x48",
+        ),
+        @smpp.Tlv::new(@smpp.TAG_BROADCAST_CONTENT_TYPE, b"\x00\x01\x00"),
+        @smpp.Tlv::uint16(@smpp.TAG_BROADCAST_REP_NUM, 0x0003),
+        @smpp.Tlv::new(@smpp.TAG_BROADCAST_FREQUENCY_INTERVAL, b"\x09\x00\x05"),
+        @smpp.Tlv::c_string(@smpp.TAG_BROADCAST_END_TIME, "261231180000032+"),
+        @smpp.Tlv::message_payload(
+          @smpp.encode_gsm7_unpacked(
+            "WEATHER ADVISORY: Heavy rain expected in Sector SH-01.",
+          ),
+        ),
+      ],
+    )
+    let bcast_resp = @smpp.Pdu::new(
+      @smpp.BroadcastSmResp,
+      2U,
+      @smpp.BroadcastSmResp({ message_id: "cbs-2026-001", }),
+    )
+    let query = @smpp.Pdu::new(
+      @smpp.QueryBroadcastSm,
+      3U,
+      @smpp.QueryBroadcastSm({
+        message_id: "cbs-2026-001",
+        source_addr: @smpp.Address::alphanumeric("ALERT"),
+      }),
+    )
+    let query_resp = @smpp.Pdu::new(
+      @smpp.QueryBroadcastSmResp,
+      3U,
+      @smpp.QueryBroadcastSmResp({ message_id: "cbs-2026-001", }),
+      tlvs=[
+        @smpp.Tlv::message_state(b'\x02'),
+        @smpp.Tlv::uint8(@smpp.TAG_BROADCAST_AREA_SUCCESS, b'\x64'),
+      ],
+    )
+    let cancel = @smpp.Pdu::new(
+      @smpp.CancelBroadcastSm,
+      4U,
+      @smpp.CancelBroadcastSm({
+        service_type: "CBS",
+        message_id: "cbs-2026-001",
+        source_addr: @smpp.Address::alphanumeric("ALERT"),
+      }),
+    )
+    let cancel_resp = @smpp.Pdu::new(
+      @smpp.CancelBroadcastSmResp,
+      4U,
+      @smpp.Empty,
+    )
+    [
+      bind_req, bind_resp, bcast, bcast_resp, query, query_resp, cancel, cancel_resp,
+    ]
+  } else if id == "4" {
+    // 04: Submit + Appendix B Delivery Receipt (DLR) Reconciliation
+    let bind_req = @smpp.Pdu::new(
+      @smpp.BindTransceiver,
+      1U,
+      @smpp.BindTransceiver(
+        @smpp.BindRequest::new("esme_dlr", "dlr_pass", system_type="TRX"),
+      ),
+    )
+    let bind_resp = @smpp.Pdu::new(
+      @smpp.BindTransceiverResp,
+      1U,
+      @smpp.BindTransceiverResp({ system_id: "smsc_dlr", }),
+      tlvs=[@smpp.Tlv::sc_interface_version(@smpp.INTERFACE_VERSION_34)],
+    )
+    let submit = @smpp.Pdu::new(
+      @smpp.SubmitSm,
+      2U,
+      @smpp.SubmitSm(
+        @smpp.ShortMessagePdu::new(
+          @smpp.Address::alphanumeric("BankAuth"),
+          @smpp.Address::international("8613800138000"),
+          @smpp.encode_gsm7_unpacked("Payment #9082 confirmed."),
+          validity_period="000001000000000R",
+          registered_delivery=b'\x01',
+        ),
+      ),
+    )
+    let submit_resp = @smpp.Pdu::new(
+      @smpp.SubmitSmResp,
+      2U,
+      @smpp.SubmitSmResp({ message_id: "msg-20261231-001", }),
+    )
+    let dlr_text = "id:msg-20261231-001 sub:001 dlvrd:001 submit date:2612311600 done date:2612311601 stat:DELIVRD err:000 text:Payment #9082"
+    let deliver = @smpp.Pdu::new(
+      @smpp.DeliverSm,
+      10U,
+      @smpp.DeliverSm(
+        @smpp.ShortMessagePdu::new(
+          @smpp.Address::international("8613800138000"),
+          @smpp.Address::alphanumeric("BankAuth"),
+          @smpp.encode_gsm7_unpacked(dlr_text),
+          esm_class=@smpp.ESM_TYPE_SMSC_DLR,
+        ),
+      ),
+      tlvs=[
+        @smpp.Tlv::receipted_message_id("msg-20261231-001"),
+        @smpp.Tlv::message_state(b'\x02'),
+        @smpp.Tlv::network_error_code(b'\x03', 0x0000),
+      ],
+    )
+    let deliver_resp = @smpp.Pdu::new(
+      @smpp.DeliverSmResp,
+      10U,
+      @smpp.DeliverSmResp({ message_id: "", }),
+    )
+    [bind_req, bind_resp, submit, submit_resp, deliver, deliver_resp]
+  } else {
+    // 05: Non-Compliant Gateway Trace (triggers multiple audit rules)
+    let early_submit = @smpp.Pdu::new(
+      @smpp.SubmitSm,
+      1U,
+      @smpp.SubmitSm(
+        @smpp.ShortMessagePdu::new(
+          @smpp.Address::alphanumeric("Rogue"),
+          @smpp.Address::international("8613800138000"),
+          @smpp.encode_gsm7_unpacked("Sent before bind!"),
+        ),
+      ),
+    )
+    let bind_req = @smpp.Pdu::new(
+      @smpp.BindTransceiver,
+      2U,
+      @smpp.BindTransceiver(@smpp.BindRequest::new("esme_bad", "weak")),
+    )
+    let bind_resp = @smpp.Pdu::new(
+      @smpp.BindTransceiverResp,
+      2U,
+      @smpp.BindTransceiverResp({ system_id: "smsc_audit", }),
+    )
+    let bad_submit = @smpp.Pdu::new(
+      @smpp.SubmitSm,
+      3U,
+      @smpp.SubmitSm(
+        @smpp.ShortMessagePdu::new(
+          @smpp.Address::alphanumeric("BadGW"),
+          @smpp.Address::international("8613800138000"),
+          @smpp.encode_gsm7_unpacked("Inline text"),
+          schedule_delivery_time="260230120000000+",
+        ),
+      ),
+      tlvs=[
+        @smpp.Tlv::message_payload(@smpp.encode_gsm7_unpacked("Duplicate TLV")),
+        @smpp.Tlv::user_message_reference(0x0001),
+        @smpp.Tlv::user_message_reference(0x0002),
+        @smpp.Tlv::uint8(@smpp.TAG_PRIVACY_INDICATOR, b'\x09'),
+      ],
+    )
+    let bad_submit_resp = @smpp.Pdu::new(
+      @smpp.SubmitSmResp,
+      3U,
+      @smpp.SubmitSmResp({ message_id: "bad-003", }),
+    )
+    let bad_dlr = @smpp.Pdu::new(
+      @smpp.DeliverSm,
+      4U,
+      @smpp.DeliverSm(
+        @smpp.ShortMessagePdu::new(
+          @smpp.Address::international("8613800138000"),
+          @smpp.Address::alphanumeric("BadGW"),
+          @smpp.encode_gsm7_unpacked(
+            "id:bad-003 sub:001 dlvrd:001 submit date:2612311600 done date:2612311601 stat:DELIVRD err:000 text:Mismatch",
+          ),
+          esm_class=@smpp.ESM_TYPE_SMSC_DLR,
+        ),
+      ),
+      tlvs=[@smpp.Tlv::receipted_message_id("wrong-id-999")],
+    )
+    let bad_dlr_resp = @smpp.Pdu::new(
+      @smpp.DeliverSmResp,
+      4U,
+      @smpp.DeliverSmResp({ message_id: "", }),
+    )
+    let orphan_enq = @smpp.Pdu::enquire_link(5U)
+    [
+      early_submit, bind_req, bind_resp, bad_submit, bad_submit_resp, bad_dlr, bad_dlr_resp,
+      orphan_enq,
+    ]
+  }
 }
 
 ///|
@@ -287,6 +603,9 @@ fn main {
       let pdus = dec.feed(bytes)
       let report = @smpp.audit_pdus(pdus)
       println(report.to_json_string())
+    } else if args[1] == "preset" && args.length() >= 3 {
+      let trace = build_preset_trace(args[2])
+      println(encode_trace_hex(trace))
     } else {
       print_usage()
     }

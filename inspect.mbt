@@ -891,6 +891,30 @@ pub fn dissect_pdu(
         }
       }
     }
+    BroadcastSm(b) => {
+      let payload = pdu.effective_payload()
+      if payload.length() == 0 {
+        None
+      } else {
+        try Some(decode_text(payload, b.data_coding)) catch {
+          _ => None
+        } noraise {
+          v => v
+        }
+      }
+    }
+    DataSm(d) => {
+      let payload = pdu.effective_payload()
+      if payload.length() == 0 {
+        None
+      } else {
+        try Some(decode_text(payload, d.data_coding)) catch {
+          _ => None
+        } noraise {
+          v => v
+        }
+      }
+    }
     _ => None
   }
 
