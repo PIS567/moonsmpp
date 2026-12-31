@@ -114,10 +114,10 @@ code, pre, textarea.mono-input, input.mono-input {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 12px 28px 0;
   border-bottom: 1px solid var(--border);
-  overflow-x: auto;
 }
 
 .tab {
